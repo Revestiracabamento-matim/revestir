@@ -173,16 +173,34 @@ function ViagemDetalhe({ trip, onClose }: { trip: Trip; onClose: () => void }) {
             ) : (
               <div className="space-y-2">
                 {trip.deliveries.map(d => (
-                  <div key={d.id} className="flex items-start justify-between bg-gray-50 rounded-lg p-3">
-                    <div>
-                      <p className="font-medium text-gray-800 text-sm">{d.client}</p>
-                      <p className="text-xs text-gray-500">{d.address}</p>
-                      {d.nf && <p className="text-xs text-gray-400">NF: {d.nf}</p>}
-                      {d.notes && <p className="text-xs text-gray-400 italic">{d.notes}</p>}
+                  <div key={d.id} className="bg-gray-50 rounded-lg p-3 space-y-2">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="font-medium text-gray-800 text-sm">{d.client}</p>
+                        <p className="text-xs text-gray-500">{d.address}</p>
+                        {d.nf && <p className="text-xs text-gray-400">NF: {d.nf}</p>}
+                        {d.notes && <p className="text-xs text-gray-400 italic">{d.notes}</p>}
+                      </div>
+                      <span className={`text-xs px-2 py-1 rounded-full ml-2 shrink-0 font-medium ${STATUS_COLORS[d.status]}`}>
+                        {STATUS_LABELS[d.status]}
+                      </span>
                     </div>
-                    <span className={`text-xs px-2 py-1 rounded-full ml-2 shrink-0 font-medium ${STATUS_COLORS[d.status]}`}>
-                      {STATUS_LABELS[d.status]}
-                    </span>
+                    {(d.photo || d.signature) && (
+                      <div className="flex gap-3 pt-1">
+                        {d.photo && (
+                          <div>
+                            <p className="text-[10px] text-gray-400 mb-1">Foto da entrega</p>
+                            <img src={d.photo} alt="Foto" className="w-24 h-24 object-cover rounded-lg border border-gray-200" />
+                          </div>
+                        )}
+                        {d.signature && (
+                          <div>
+                            <p className="text-[10px] text-gray-400 mb-1">Assinatura do cliente</p>
+                            <img src={d.signature} alt="Assinatura" className="h-24 w-40 object-contain bg-white rounded-lg border border-gray-200 p-1" />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

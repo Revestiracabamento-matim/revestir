@@ -42,6 +42,8 @@ export interface DeliveryItem {
   nf?: string
   status: DeliveryStatus
   notes?: string
+  photo?: string
+  signature?: string
 }
 
 export type TripStatus = 'em_andamento' | 'finalizada' | 'cancelada'

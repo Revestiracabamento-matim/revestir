@@ -2,9 +2,10 @@
 import { useState } from 'react'
 import { useApp } from '@/contexts/AppContext'
 import { DeliveryItem, DeliveryStatus, Trip } from '@/lib/types'
-import { generateId, nowTime } from '@/lib/utils'
-import { Plus, CheckCircle, XCircle, Clock, FlagOff, Package, MapPin, Truck } from 'lucide-react'
+import { generateId } from '@/lib/utils'
+import { Plus, FlagOff, Package, MapPin, Truck, Clock, Camera, PenLine, CheckCircle, X, Image as ImageIcon } from 'lucide-react'
 import FinalizarViagem from './FinalizarViagem'
+import AssinaturaPad from './AssinaturaPad'
 
 interface Props {
   trip: Trip
@@ -28,31 +29,40 @@ export default function ViagemAtiva({ trip }: Props) {
   const { updateTrip, vehicles, routes } = useApp()
   const [showFinalizar, setShowFinalizar] = useState(false)
   const [showAddEntrega, setShowAddEntrega] = useState(false)
+  const [assinaturaFor, setAssinaturaFor] = useState<string | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [viewPhoto, setViewPhoto] = useState<string | null>(null)
+  const [viewSig, setViewSig] = useState<string | null>(null)
 
   const vehicle = vehicles.find(v => v.id === trip.vehicleId)
   const route = routes.find(r => r.id === trip.routeId)
   const entregues = trip.deliveries.filter(d => d.status === 'entregue').length
   const total = trip.deliveries.length
 
+  function updateDelivery(id: string, patch: Partial<DeliveryItem>) {
+    updateTrip({ ...trip, deliveries: trip.deliveries.map(d => d.id === id ? { ...d, ...patch } : d) })
+  }
+
   function addEntrega(data: Omit<DeliveryItem, 'id'>) {
-    const updated: Trip = {
-      ...trip,
-      deliveries: [...trip.deliveries, { ...data, id: generateId() }],
-    }
-    updateTrip(updated)
+    updateTrip({ ...trip, deliveries: [...trip.deliveries, { ...data, id: generateId() }] })
   }
 
-  function updateEntregaStatus(id: string, status: DeliveryStatus) {
-    const updated: Trip = {
-      ...trip,
-      deliveries: trip.deliveries.map(d => d.id === id ? { ...d, status } : d),
+  function capturePhoto(deliveryId: string) {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/*'
+    input.capture = 'environment'
+    input.onchange = () => {
+      const file = input.files?.[0]
+      if (!file) return
+      const reader = new FileReader()
+      reader.onload = () => updateDelivery(deliveryId, { photo: reader.result as string })
+      reader.readAsDataURL(file)
     }
-    updateTrip(updated)
+    input.click()
   }
 
-  if (showFinalizar) {
-    return <FinalizarViagem trip={trip} onCancel={() => setShowFinalizar(false)} />
-  }
+  if (showFinalizar) return <FinalizarViagem trip={trip} onCancel={() => setShowFinalizar(false)} />
 
   return (
     <div className="p-4 space-y-4">
@@ -120,35 +130,88 @@ export default function ViagemAtiva({ trip }: Props) {
 
         <div className="space-y-2">
           {trip.deliveries.map(d => (
-            <div key={d.id} className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
-              <div className="flex justify-between items-start mb-2">
-                <div className="flex-1">
-                  <p className="font-medium text-gray-800">{d.client}</p>
-                  <p className="text-sm text-gray-500 flex items-center gap-1">
-                    <MapPin size={12} />
-                    {d.address}
-                  </p>
-                  {d.nf && <p className="text-xs text-gray-400">NF: {d.nf}</p>}
+            <div key={d.id} className="bg-white rounded-xl shadow-sm border border-gray-100">
+              {/* Cabeçalho do card */}
+              <button
+                className="w-full text-left p-4"
+                onClick={() => setExpandedId(expandedId === d.id ? null : d.id)}
+              >
+                <div className="flex justify-between items-start">
+                  <div className="flex-1">
+                    <p className="font-medium text-gray-800">{d.client}</p>
+                    <p className="text-sm text-gray-500 flex items-center gap-1">
+                      <MapPin size={12} />
+                      {d.address}
+                    </p>
+                    {d.nf && <p className="text-xs text-gray-400">NF: {d.nf}</p>}
+                  </div>
+                  <div className="flex flex-col items-end gap-1 ml-2">
+                    <span className={`text-xs px-2 py-1 rounded-full border font-medium ${STATUS_COLORS[d.status]}`}>
+                      {STATUS_LABELS[d.status]}
+                    </span>
+                    <div className="flex gap-1">
+                      {d.photo && <ImageIcon size={14} className="text-blue-500" />}
+                      {d.signature && <PenLine size={14} className="text-purple-500" />}
+                    </div>
+                  </div>
                 </div>
-                <span className={`text-xs px-2 py-1 rounded-full border font-medium ml-2 ${STATUS_COLORS[d.status]}`}>
-                  {STATUS_LABELS[d.status]}
-                </span>
-              </div>
-              <div className="flex gap-2 mt-2">
-                {(['entregue', 'nao_entregue', 'reagendado'] as DeliveryStatus[]).map(s => (
-                  <button
-                    key={s}
-                    onClick={() => updateEntregaStatus(d.id, s)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                      d.status === s
-                        ? STATUS_COLORS[s] + ' font-bold'
-                        : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
-                    }`}
-                  >
-                    {STATUS_LABELS[s]}
-                  </button>
-                ))}
-              </div>
+              </button>
+
+              {/* Painel expandido */}
+              {expandedId === d.id && (
+                <div className="border-t border-gray-100 p-4 space-y-3">
+                  {/* Status */}
+                  <div className="flex gap-2">
+                    {(['entregue', 'nao_entregue', 'reagendado'] as DeliveryStatus[]).map(s => (
+                      <button
+                        key={s}
+                        onClick={() => updateDelivery(d.id, { status: s })}
+                        className={`flex-1 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                          d.status === s ? STATUS_COLORS[s] + ' font-bold' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
+                        }`}
+                      >
+                        {STATUS_LABELS[s]}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Foto */}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => capturePhoto(d.id)}
+                      className="flex items-center gap-2 flex-1 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-600 hover:bg-gray-50 active:scale-95"
+                    >
+                      <Camera size={16} className="text-blue-500" />
+                      {d.photo ? 'Trocar foto' : 'Tirar foto'}
+                    </button>
+                    <button
+                      onClick={() => setAssinaturaFor(d.id)}
+                      className="flex items-center gap-2 flex-1 border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-600 hover:bg-gray-50 active:scale-95"
+                    >
+                      <PenLine size={16} className="text-purple-500" />
+                      {d.signature ? 'Nova assinatura' : 'Coletar assinatura'}
+                    </button>
+                  </div>
+
+                  {/* Miniaturas */}
+                  {(d.photo || d.signature) && (
+                    <div className="flex gap-3">
+                      {d.photo && (
+                        <button onClick={() => setViewPhoto(d.photo!)} className="relative">
+                          <img src={d.photo} alt="Foto" className="w-20 h-20 object-cover rounded-lg border border-gray-200" />
+                          <span className="absolute bottom-1 left-1 bg-black/50 text-white text-[10px] px-1 rounded">foto</span>
+                        </button>
+                      )}
+                      {d.signature && (
+                        <button onClick={() => setViewSig(d.signature!)} className="relative">
+                          <img src={d.signature} alt="Assinatura" className="w-32 h-20 object-contain rounded-lg border border-gray-200 bg-white" />
+                          <span className="absolute bottom-1 left-1 bg-black/50 text-white text-[10px] px-1 rounded">assinatura</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -169,6 +232,30 @@ export default function ViagemAtiva({ trip }: Props) {
           onAdd={(data) => { addEntrega(data); setShowAddEntrega(false) }}
           onClose={() => setShowAddEntrega(false)}
         />
+      )}
+
+      {/* Pad de assinatura */}
+      {assinaturaFor && (
+        <AssinaturaPad
+          onSave={(sig) => { updateDelivery(assinaturaFor, { signature: sig }); setAssinaturaFor(null) }}
+          onClose={() => setAssinaturaFor(null)}
+        />
+      )}
+
+      {/* Lightbox foto */}
+      {viewPhoto && (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4" onClick={() => setViewPhoto(null)}>
+          <button className="absolute top-4 right-4 text-white"><X size={28} /></button>
+          <img src={viewPhoto} alt="Foto da entrega" className="max-w-full max-h-full rounded-xl" />
+        </div>
+      )}
+
+      {/* Lightbox assinatura */}
+      {viewSig && (
+        <div className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4" onClick={() => setViewSig(null)}>
+          <button className="absolute top-4 right-4 text-white"><X size={28} /></button>
+          <img src={viewSig} alt="Assinatura" className="max-w-full max-h-64 bg-white rounded-xl p-4" />
+        </div>
       )}
     </div>
   )
